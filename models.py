@@ -1,0 +1,66 @@
+from datetime import datetime, timezone, timedelta
+from flask_sqlalchemy import SQLAlchemy
+from flask_login import UserMixin
+db = SQLAlchemy()
+def now(): return datetime.now(timezone.utc).replace(tzinfo=None)
+def col(*a, **k): return db.Column(*a, **k)
+def fk(t, **k): return db.Column(db.Integer, db.ForeignKey(t), **k)
+class User(UserMixin, db.Model):
+    id = col(db.Integer, primary_key=True)
+    name = col(db.String(80), nullable=False)
+    email = col(db.String(120), unique=True, nullable=False)
+    password = col(db.String(255), nullable=False)
+    role = col(db.String(10), default="user")
+    department = col(db.String(30))
+class ServiceRequest(db.Model):
+    id = col(db.Integer, primary_key=True)
+    code = col(db.String(20), unique=True)
+    title = col(db.String(120), nullable=False)
+    description = col(db.Text, nullable=False)
+    category = col(db.String(30), nullable=False)
+    building = col(db.String(60), nullable=False)
+    room = col(db.String(30), nullable=False)
+    priority = col(db.String(10), default="Medium")
+    status = col(db.String(15), default="Submitted")
+    image = col(db.String(60))
+    proof = col(db.String(60))
+    user_id = fk("user.id", nullable=False)
+    staff_id = fk("user.id")
+    created_at = col(db.DateTime, default=now)
+    resolved_at = col(db.DateTime)
+    owner = db.relationship(User, foreign_keys=[user_id])
+    staff = db.relationship(User, foreign_keys=[staff_id])
+    logs = db.relationship("RequestLog", order_by="RequestLog.id")
+    upvotes = db.relationship("RequestUpvote")
+    feedback = db.relationship("Feedback", uselist=False)
+    @property
+    def is_open(self): return self.status in ("Submitted", "In Progress")
+    @property
+    def overdue(self): return self.is_open and now() - self.created_at > timedelta(hours=48)
+    @property
+    def can_reopen(self): return self.status == "Resolved" and now() - self.resolved_at < timedelta(hours=48)
+class RequestLog(db.Model):
+    id = col(db.Integer, primary_key=True)
+    request_id = fk("service_request.id")
+    actor_id = fk("user.id")
+    old = col(db.String(15))
+    new = col(db.String(15))
+    remark = col(db.String(500))
+    at = col(db.DateTime, default=now)
+    actor = db.relationship(User)
+class RequestUpvote(db.Model):
+    id = col(db.Integer, primary_key=True)
+    request_id = fk("service_request.id")
+    user_id = fk("user.id")
+    __table_args__ = (db.UniqueConstraint("request_id", "user_id"),)
+class Feedback(db.Model):
+    id = col(db.Integer, primary_key=True)
+    request_id = fk("service_request.id", unique=True)
+    rating = col(db.Integer, nullable=False)
+    comment = col(db.String(500))
+class Notification(db.Model):
+    id = col(db.Integer, primary_key=True)
+    user_id = fk("user.id")
+    request_id = fk("service_request.id")
+    text = col(db.String(200))
+    read = col(db.Boolean, default=False)

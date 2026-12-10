@@ -1,0 +1,1 @@
+{% extends "base.html" %}{% block main %}<h1>Alerts</h1><div class="card">{% for n,seen in items %}<a class="block py-2 {{ 'text-slate-500' if seen else 'font-semibold' }}" href="/request/{{ n.request_id }}">{{ n.text }}</a>{% else %}<p class="text-slate-500">No alerts yet.</p>{% endfor %}</div>{% endblock %}
